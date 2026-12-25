@@ -1,0 +1,158 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import gsap from "gsap";
+
+interface CinematicIntroProps {
+  onComplete: () => void;
+}
+
+export default function CinematicIntro({ onComplete }: CinematicIntroProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const ignitionRef = useRef<HTMLDivElement>(null);
+  const finishedRef = useRef(false);
+  const startingRef = useRef(false);
+  const [started, setStarted] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [error, setError] = useState(false);
+  const [videoSource, setVideoSource] = useState("");
+
+  useEffect(() => {
+    const width = window.innerWidth;
+    const pixels = width * window.devicePixelRatio;
+    if (width <= 768) {
+      setVideoSource("/assets/video/bmw-cinematic-mobile.mp4");
+    } else if (pixels >= 2560) {
+      setVideoSource("/assets/video/bmw-cinematic-4k.mp4");
+    } else {
+      setVideoSource("/assets/video/bmw-cinematic-1080p.mp4");
+    }
+    const container = containerRef.current;
+    const ignition = ignitionRef.current;
+    return () => {
+      gsap.killTweensOf(container);
+      gsap.killTweensOf(ignition);
+    };
+  }, []);
+
+  const startEngine = async () => {
+    const video = videoRef.current;
+    if (!video || started || !ready || startingRef.current || finishedRef.current) return;
+    startingRef.current = true;
+    try {
+      video.muted = muted;
+      video.currentTime = 0;
+      await video.play();
+      if (finishedRef.current) {
+        video.pause();
+        return;
+      }
+      setStarted(true);
+      setError(false);
+      gsap.to(ignitionRef.current, {
+        opacity: 0,
+        duration: 0.85,
+        ease: "power2.inOut",
+        overwrite: true,
+      });
+    } catch {
+      if (!finishedRef.current) setError(true);
+    } finally {
+      startingRef.current = false;
+    }
+  };
+
+  const finishIntro = () => {
+    if (finishedRef.current) return;
+    finishedRef.current = true;
+    videoRef.current?.pause();
+    gsap.killTweensOf(ignitionRef.current);
+    gsap.to(containerRef.current, {
+      opacity: 0,
+      duration: 0.65,
+      ease: "power2.inOut",
+      overwrite: true,
+      onComplete: () => onComplete(),
+    });
+  };
+
+  const toggleMute = () => {
+    const nextMuted = !muted;
+    setMuted(nextMuted);
+    if (videoRef.current) videoRef.current.muted = nextMuted;
+  };
+
+  return (
+    <div ref={containerRef} className="fixed inset-0 z-[9999] overflow-hidden bg-black text-white">
+      <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: "url('/assets/video/bmw-opening.png')" }} />
+      <video
+        ref={videoRef}
+        src={videoSource || undefined}
+        poster="/assets/video/bmw-opening.png"
+        preload="auto"
+        playsInline
+        muted={muted}
+        onCanPlay={() => setReady(true)}
+        onError={() => setError(true)}
+        onEnded={finishIntro}
+        onTimeUpdate={() => {
+          const video = videoRef.current;
+          if (video && video.duration > 0) setProgress((video.currentTime / video.duration) * 100);
+        }}
+        className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${started ? "opacity-100" : "opacity-0"}`}
+      />
+      <div ref={ignitionRef} className={`absolute inset-0 flex flex-col items-center justify-center bg-black ${started ? "pointer-events-none" : ""}`}>
+        <p className="mb-12 text-xs tracking-[0.5em] text-neutral-400">AUTOMOTIVE AI</p>
+
+        {/* Multi-layer metallic ignition switch. All layers are CSS, not image assets. */}
+        <button
+          type="button"
+          onClick={startEngine}
+          disabled={!ready || started}
+          aria-label="Start engine and play cinematic"
+          className="group relative isolate flex h-40 w-40 shrink-0 items-center justify-center rounded-full border border-[#77797d] transition-transform duration-200 enabled:hover:scale-[1.04] enabled:active:scale-[0.95] disabled:cursor-wait focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-red-500 motion-reduce:transition-none motion-reduce:transform-none"
+          style={{
+            background: "conic-gradient(from 18deg, #e3e5e8 0deg, #656970 39deg, #292b30 78deg, #b7bbc1 120deg, #f1f2f4 149deg, #53565d 190deg, #202226 228deg, #a4a8af 272deg, #41444a 309deg, #e3e5e8 360deg)",
+            boxShadow: "0 0 56px rgba(220, 20, 35, 0.28), 0 12px 25px rgba(0,0,0,0.85), inset 0 1px 2px rgba(255,255,255,0.85), inset 0 -2px 3px rgba(0,0,0,0.85)",
+          }}
+        >
+          {/* Machined chrome bevel */}
+          <span aria-hidden="true" className="pointer-events-none absolute inset-[3px] rounded-full" style={{ border: "1px solid rgba(255,255,255,0.23)", boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.4)" }} />
+          {/* Recessed dark gasket */}
+          <span aria-hidden="true" className="pointer-events-none absolute inset-[8px] rounded-full" style={{ background: "linear-gradient(155deg,#070708,#222327 45%,#080809)", boxShadow: "0 0 0 1px #111, inset 0 2px 5px #000" }} />
+          {/* Red LED ring */}
+          <span aria-hidden="true" className="pointer-events-none absolute inset-[11px] rounded-full border-2 border-[#ff2033] transition-shadow duration-300 group-hover:shadow-[0_0_18px_rgba(255,24,40,0.85)]" style={{ background: "#171719", filter: "drop-shadow(0 0 4px rgba(255,22,40,0.8))" }} />
+          {/* Bevelled brushed gunmetal face */}
+          <span aria-hidden="true" className="pointer-events-none absolute inset-[16px] overflow-hidden rounded-full border border-[#777b82]" style={{
+            background: "repeating-linear-gradient(0deg, rgba(255,255,255,0.025) 0px, rgba(255,255,255,0.025) 1px, rgba(0,0,0,0.045) 1px, rgba(0,0,0,0.045) 2px), radial-gradient(ellipse at 25% 0%, rgba(220,225,233,0.24), transparent 58%), linear-gradient(155deg,#555960 0%,#34373d 30%,#24262a 58%,#131417 100%)",
+            boxShadow: "inset 0 1px 2px rgba(255,255,255,0.45), inset 0 -3px 7px rgba(0,0,0,0.75), 0 0 0 1px #0b0c0e",
+          }}>
+            {/* Subtle travelling metallic highlight on hover */}
+            <span className="absolute -inset-y-8 -left-1/2 w-1/3 rotate-[25deg] bg-gradient-to-r from-transparent via-white/15 to-transparent opacity-0 transition-all duration-700 ease-out group-hover:left-[120%] group-hover:opacity-100 motion-reduce:hidden" />
+          </span>
+          <span className="pointer-events-none relative z-10 flex flex-col items-center gap-1" style={{ textShadow: "0 1px 2px rgba(0,0,0,0.95)" }}>
+            <span className="text-xs tracking-[0.25em] text-[#e3e5e7]">ENGINE</span>
+            <span className="text-2xl font-bold tracking-widest text-white">START</span>
+            <span className="text-xs tracking-[0.25em] text-[#ff3446]" style={{ textShadow: "0 0 7px rgba(255,30,48,0.4), 0 1px 2px #000" }}>STOP</span>
+          </span>
+        </button>
+
+        <p className="mt-10 text-xs tracking-[0.3em] text-neutral-400">{ready ? "PRESS TO IGNITE" : "PREPARING YOUR EXPERIENCE"}</p>
+        {error && <p className="mt-4 text-sm text-red-400">Playback unavailable. Retry or skip intro.</p>}
+        <p className="absolute bottom-12 text-[10px] tracking-[0.5em] text-neutral-500">LUXURY MEETS PERFORMANCE</p>
+      </div>
+      <div className="absolute right-6 top-6 z-20 flex gap-3">
+        <button onClick={toggleMute} className="rounded-full border border-white/20 bg-black/40 px-5 py-2 text-xs tracking-widest backdrop-blur-md hover:bg-white/10">{muted ? "UNMUTE" : "MUTE"}</button>
+        <button onClick={finishIntro} className="rounded-full border border-white/20 bg-black/40 px-5 py-2 text-xs tracking-widest backdrop-blur-md hover:bg-white/10">SKIP INTRO</button>
+      </div>
+      {started && (
+        <div className="absolute bottom-0 left-0 h-[2px] w-full bg-white/10">
+          <div className="h-full bg-red-600" style={{ width: `${progress}%` }} />
+        </div>
+      )}
+    </div>
+  );
+}

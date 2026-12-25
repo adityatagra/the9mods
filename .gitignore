@@ -1,0 +1,39 @@
+# Node.js and Next.js
+node_modules/
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Environment variables and credentials
+.env
+.env.*
+!.env.example
+*.pem
+
+# macOS
+.DS_Store
+
+# Logs
+*.log
+
+# Local design production assets
+/design/
+/previews/
+
+# Backups
+backups/
+*.backup.*
+*.backup
+*.bak
+*.blend1
+*.blend2
+*.pre-*
+*_backup.py
